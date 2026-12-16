@@ -1,47 +1,44 @@
 # Mini Astrology Report Generator
 
-A full-stack MERN-style web application for generating, viewing, and saving natal astrology reports from user-provided birth details.
-
-### Live Deployment
-- **Live Application (Frontend on Vercel):** https://mini-astrology-report-generator.vercel.app/
+- **Live Frontend Application (Vercel):** https://mini-astrology-report-generator.vercel.app/
 - **Live Backend API (Render):** https://mini-astrology-report-generator.onrender.com
 
 ---
 
-## Project Overview & Tech Stack
+## Project Overview
 
-The **Mini Astrology Report Generator** provides authenticated users with an interactive dashboard to submit birth details, resolve geographic coordinates and timezone offsets automatically, calculate sidereal planetary positions, and persist generated reports per user in MongoDB Atlas.
-
-### Tech Stack
-- **Frontend**: React 19, Vite 6, Axios, Lucide React icons, custom responsive CSS
-- **Backend**: Node.js (ESM), Express 5, Mongoose, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`, `axios`
-- **Database**: MongoDB Atlas (`astrology_app` database with `User` and `Report` Mongoose schemas)
-- **External APIs**:
-  - [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) for place-to-coordinate geocoding
-  - [FreeAstrologyAPI](https://json.freeastrologyapi.com/planets) (`https://json.freeastrologyapi.com/planets`, with `https://json.freeastrologyapi.com/western/planets` secondary fallback)
+The **Mini Astrology Report Generator** is a full-stack MERN web application built to register and authenticate users, collect birth details, resolve geographic coordinates and timezone offsets automatically, and generate structured astrology reports persisted per user in MongoDB Atlas.
 
 ---
 
-## Core Features
+## Tech Stack
 
-- **User Registration & Login**: JWT (`Bearer <token>`) authentication paired with `bcryptjs` password hashing and protected dashboard routing so unauthenticated users only access Login / Register views.
-- **Birth Details Form & Validation**: Collects `Full Name`, `Date of Birth` (`YYYY-MM-DD`), `Time of Birth` (`HH:MM`), and `Place of Birth` with both client-side checks and server field-level validation.
-- **Automatic Geocoding & Timezone Resolution**: Resolves `Place of Birth` via OpenStreetMap Nominatim into latitude, longitude, formatted display location, and estimated UTC timezone offset (`5.5` for India locations; `Math.round((longitude / 15) * 2) / 2` otherwise).
-- **Structured Astrology Report Viewer**: Highlights **Ascendant (Lagna)**, **Sun Sign**, and **Moon Sign** summary cards alongside a detailed planetary table showing **Planet**, **Zodiac Sign**, **Degree**, **House**, and **Retrograde Status** (`Retrograde` vs `Direct`).
-- **Persistent Report History**: Saves every generated report per user in MongoDB Atlas and allows instant switching between past reports from the history sidebar.
+- **Frontend:** React (Vite), Axios, Lucide Icons, responsive custom CSS.
+- **Backend:** Node.js (ESM), Express, MongoDB Atlas (Mongoose), JWT (`jsonwebtoken`), `bcryptjs`.
+- **External APIs:** FreeAstrologyAPI (`https://json.freeastrologyapi.com/planets`, with `https://json.freeastrologyapi.com/western/planets` fallback) and OpenStreetMap Nominatim Geocoding API.
 
 ---
 
-## API Endpoints Summary
+## Key Features
+
+- **User Registration & Login:** Password hashing with `bcryptjs` and JWT-protected dashboard routes so unauthenticated visitors only see the Login and Register views.
+- **Birth Details Form:** Collects `Full Name`, `Date of Birth`, `Time of Birth`, and `Place of Birth` with both client-side and server-side validation.
+- **Automatic Geocoding & Timezone Resolution:** Resolves `Place of Birth` via OpenStreetMap Nominatim into latitude, longitude, formatted location name, and estimated UTC timezone offset (`5.5` for India locations; `Math.round((longitude / 15) * 2) / 2` elsewhere).
+- **Structured Astrology Report Viewer:** Displays **Ascendant (Lagna)**, **Sun Sign**, **Moon Sign**, and a full **Planetary Positions** table (**Planet**, **Sign**, **Degree**, **House**, and **Retrograde** status).
+- **Persistent Report History:** Saves every generated report per user in MongoDB Atlas so users can revisit past reports immediately from the history sidebar.
+
+---
+
+## API Endpoints
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Public | Server health check and UTC timestamp |
-| `POST` | `/api/auth/register` | Public | Register a new user (`name`, `email`, `password`) and return JWT + user profile |
-| `POST` | `/api/auth/login` | Public | Authenticate credentials (`email`, `password`) and return JWT + user profile |
-| `GET` | `/api/auth/me` | Protected | Verify Bearer JWT and return the authenticated user |
-| `POST` | `/api/astrology/report` | Protected | Validate birth details, geocode place, fetch planetary chart, save & return report |
-| `GET` | `/api/astrology/history` | Protected | Retrieve saved astrology reports for the logged-in user (newest first) |
+| `GET` | `/api/health` | Public | Server health check and current UTC timestamp |
+| `POST` | `/api/auth/register` | Public | Register a new user (`name`, `email`, `password`) and return JWT + user info |
+| `POST` | `/api/auth/login` | Public | Authenticate user (`email`, `password`) and return JWT + user info |
+| `GET` | `/api/auth/me` | Protected (Bearer JWT) | Verify active session and return authenticated user info |
+| `POST` | `/api/astrology/report` | Protected (Bearer JWT) | Validate birth details, geocode place, compute chart, save & return report |
+| `GET` | `/api/astrology/history` | Protected (Bearer JWT) | Fetch saved astrology reports for the logged-in user (newest first) |
 
 ---
 
@@ -50,18 +47,15 @@ The **Mini Astrology Report Generator** provides authenticated users with an int
 ```text
 astrology/
 ├── backend/
-│   ├── config/
-│   │   └── db.js
-│   ├── middleware/
-│   │   └── authMiddleware.js
+│   ├── config/db.js
+│   ├── middleware/authMiddleware.js
 │   ├── models/
 │   │   ├── Report.js
 │   │   └── User.js
 │   ├── routes/
 │   │   ├── astrologyRoutes.js
 │   │   └── authRoutes.js
-│   ├── services/
-│   │   └── astrologyService.js
+│   ├── services/astrologyService.js
 │   ├── utils/
 │   │   ├── geoHelper.js
 │   │   ├── reportStore.js
@@ -85,51 +79,65 @@ astrology/
 
 ---
 
-## Local Setup & Environment Variables
+## Local Setup Instructions
 
 ### Prerequisites
 - Node.js `v18+` and `npm`
-- A MongoDB Atlas cluster URI
+- A MongoDB Atlas connection URI
 - A FreeAstrologyAPI key from [freeastrologyapi.com](https://freeastrologyapi.com/)
 
-### 1. Configure Environment Templates
+### 1. Install Dependencies
 
-Copy the provided `.env.example` templates and supply your own credentials locally (`.env` files are excluded via `.gitignore`):
-
-**Backend (`backend/.env` from `backend/.env.example`)**:
+Install backend dependencies:
 ```bash
-cp backend/.env.example backend/.env
+cd backend
+npm install
+```
+
+Install frontend dependencies:
+```bash
+cd ../frontend
+npm install
+```
+
+### 2. Configure Environment Variables
+
+Copy the `.env.example` templates into `.env` files in both `backend` and `frontend` and replace placeholders with your own values (`.env` files are gitignored):
+
+**Backend (`backend/.env`):**
+```bash
+cd ../backend
+cp .env.example .env
 ```
 ```env
 PORT=5000
-JWT_SECRET=change_this_to_a_strong_secret
+JWT_SECRET=your_jwt_secret_here
 ASTROLOGY_API_KEY=your_freeastrologyapi_key_here
 MONGO_URI=mongodb+srv://<db_user>:<db_password>@<cluster-url>/astrology_app?retryWrites=true&w=majority
 FRONTEND_URL=http://localhost:5173
 ```
 
-**Frontend (`frontend/.env` from `frontend/.env.example`)**:
+**Frontend (`frontend/.env`):**
 ```bash
-cp frontend/.env.example frontend/.env
+cd ../frontend
+cp .env.example .env
 ```
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-### 2. Install Dependencies & Start Servers
+### 3. Run Both Servers Locally
 
-Start the backend server (Terminal 1):
+Start the backend API (Terminal 1):
 ```bash
 cd backend
-npm install
 npm start
 ```
-The backend listens on `http://localhost:5000` (health check at `GET /api/health`).
+The API runs at `http://localhost:5000`.
 
-Start the frontend development server (Terminal 2):
+Start the frontend app (Terminal 2):
 ```bash
 cd frontend
-npm install
 npm run dev
 ```
 Open `http://localhost:5173` in your browser.
@@ -138,14 +146,5 @@ Open `http://localhost:5173` in your browser.
 
 ## Deployment Configuration
 
-### Backend (Render)
-- **Root Directory**: `backend`
-- **Build Command**: `npm install`
-- **Start Command**: `npm start`
-- **Environment Variables**: `MONGO_URI`, `JWT_SECRET`, `ASTROLOGY_API_KEY`, `FRONTEND_URL` (`https://mini-astrology-report-generator.vercel.app`), `PORT` (platform-assigned)
-
-### Frontend (Vercel)
-- **Root Directory**: `frontend`
-- **Build Command**: `npm run build`
-- **Output Directory**: `dist`
-- **Environment Variable**: `VITE_API_URL=https://mini-astrology-report-generator.onrender.com/api`
+- **Backend (Render):** Root directory `backend`, build `npm install`, start `npm start`, env vars `MONGO_URI`, `JWT_SECRET`, `ASTROLOGY_API_KEY`, `FRONTEND_URL=https://mini-astrology-report-generator.vercel.app`, and `PORT`.
+- **Frontend (Vercel):** Root directory `frontend`, build `npm run build`, output directory `dist`, env var `VITE_API_URL=https://mini-astrology-report-generator.onrender.com/api`.
