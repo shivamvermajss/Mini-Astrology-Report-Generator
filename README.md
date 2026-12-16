@@ -1,34 +1,65 @@
 # Mini Astrology Report Generator
 
-A lightweight full-stack web application for generating, viewing, and saving natal astrology reports from user-provided birth details.
+A full-stack MERN-style web application for generating, viewing, and saving natal astrology reports from user-provided birth details.
 
-## Project Overview
+### Live Deployment
+- **Live Application (Frontend on Vercel):** https://mini-astrology-report-generator.vercel.app/
+- **Live Backend API (Render):** https://mini-astrology-report-generator.onrender.com
 
-The **Mini Astrology Report Generator** pairs a React + Vite frontend with an Express + Mongoose backend that handles JWT authentication, location geocoding, planetary calculations, and persistent MongoDB Atlas storage.
+---
+
+## Project Overview & Tech Stack
+
+The **Mini Astrology Report Generator** provides authenticated users with an interactive dashboard to submit birth details, resolve geographic coordinates and timezone offsets automatically, calculate sidereal planetary positions, and persist generated reports per user in MongoDB Atlas.
 
 ### Tech Stack
-- **Frontend**: React 19, Vite 6, Axios, Lucide React icons, custom CSS
+- **Frontend**: React 19, Vite 6, Axios, Lucide React icons, custom responsive CSS
 - **Backend**: Node.js (ESM), Express 5, Mongoose, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`, `axios`
 - **Database**: MongoDB Atlas (`astrology_app` database with `User` and `Report` Mongoose schemas)
 - **External APIs**:
   - [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) for place-to-coordinate geocoding
-  - [FreeAstrologyAPI](https://freeastrologyapi.com/) for planetary positions and sidereal chart data
+  - [FreeAstrologyAPI](https://json.freeastrologyapi.com/planets) (`https://json.freeastrologyapi.com/planets`, with `https://json.freeastrologyapi.com/western/planets` secondary fallback)
 
-### Project Structure
+---
+
+## Core Features
+
+- **User Registration & Login**: JWT (`Bearer <token>`) authentication paired with `bcryptjs` password hashing and protected dashboard routing so unauthenticated users only access Login / Register views.
+- **Birth Details Form & Validation**: Collects `Full Name`, `Date of Birth` (`YYYY-MM-DD`), `Time of Birth` (`HH:MM`), and `Place of Birth` with both client-side checks and server field-level validation.
+- **Automatic Geocoding & Timezone Resolution**: Resolves `Place of Birth` via OpenStreetMap Nominatim into latitude, longitude, formatted display location, and estimated UTC timezone offset (`5.5` for India locations; `Math.round((longitude / 15) * 2) / 2` otherwise).
+- **Structured Astrology Report Viewer**: Highlights **Ascendant (Lagna)**, **Sun Sign**, and **Moon Sign** summary cards alongside a detailed planetary table showing **Planet**, **Zodiac Sign**, **Degree**, **House**, and **Retrograde Status** (`Retrograde` vs `Direct`).
+- **Persistent Report History**: Saves every generated report per user in MongoDB Atlas and allows instant switching between past reports from the history sidebar.
+
+---
+
+## API Endpoints Summary
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Server health check and UTC timestamp |
+| `POST` | `/api/auth/register` | Public | Register a new user (`name`, `email`, `password`) and return JWT + user profile |
+| `POST` | `/api/auth/login` | Public | Authenticate credentials (`email`, `password`) and return JWT + user profile |
+| `GET` | `/api/auth/me` | Protected | Verify Bearer JWT and return the authenticated user |
+| `POST` | `/api/astrology/report` | Protected | Validate birth details, geocode place, fetch planetary chart, save & return report |
+| `GET` | `/api/astrology/history` | Protected | Retrieve saved astrology reports for the logged-in user (newest first) |
+
+---
+
+## Project Structure
 
 ```text
 astrology/
 ├── backend/
 │   ├── config/
 │   │   └── db.js
-│   ├── models/
-│   │   ├── User.js
-│   │   └── Report.js
 │   ├── middleware/
 │   │   └── authMiddleware.js
+│   ├── models/
+│   │   ├── Report.js
+│   │   └── User.js
 │   ├── routes/
-│   │   ├── authRoutes.js
-│   │   └── astrologyRoutes.js
+│   │   ├── astrologyRoutes.js
+│   │   └── authRoutes.js
 │   ├── services/
 │   │   └── astrologyService.js
 │   ├── utils/
@@ -54,68 +85,38 @@ astrology/
 
 ---
 
-## Features
-
-- **User Authentication (`JWT` + `bcryptjs`)**:
-  - `POST /api/auth/register` validates `name`, `email`, and `password`, hashes passwords with `bcryptjs`, checks duplicate accounts, and issues a signed 7-day JWT.
-  - `POST /api/auth/login` verifies credentials and returns a JWT and sanitized user profile.
-  - `GET /api/auth/me` validates `Authorization: Bearer <token>` on startup to restore authenticated sessions.
-- **Protected Dashboard**: Unauthenticated users see only the toggleable Login / Register experience; report generation and history are strictly protected.
-- **Birth Details Form & Validation**: Collects `Full Name`, `Date of Birth` (`YYYY-MM-DD`), `Time of Birth` (`HH:MM`), and `Place of Birth` with both client-side checks and server field-level error mapping.
-- **Structured Astrology Report View**:
-  - Header card displaying resolved location, latitude/longitude, and estimated UTC timezone offset.
-  - Highlighted summary cards for **Ascendant (Lagna)**, **Sun Sign**, and **Moon Sign**.
-  - Responsive planetary table showing **Planet**, **Zodiac Sign**, **Degree**, **House**, and **Retrograde Status** (`Retrograde` vs `Direct`) across 13 celestial bodies (Ascendant, Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu, Uranus, Neptune, and Pluto).
-- **Saved Report History**: Automatically stores generated reports per user (`GET /api/astrology/history`) and allows instant switching between past reports in the viewer.
-
----
-
-## API Integration Approach
-
-1. **Geocoding & Timezone Estimation (`backend/utils/geoHelper.js`)**:
-   - Sends `GET https://nominatim.openstreetmap.org/search?q=<place>&format=json&limit=1` with a valid `User-Agent: MiniAstrologyApp/1.0` header.
-   - Extracts `latitude`, `longitude`, and `display_name`.
-   - Estimates the UTC timezone offset (`5.5` for India locations; `Math.round((longitude / 15) * 2) / 2` elsewhere).
-   - Unresolvable locations return HTTP `400` with a field-level validation message.
-2. **Planetary Calculations (`backend/services/astrologyService.js`)**:
-   - Parses `dateOfBirth` (`YYYY-MM-DD`) and `timeOfBirth` (`HH:MM`) into integer components (`year`, `month`, `date`, `hours`, `minutes`, `seconds: 0`).
-   - Sends `POST https://json.freeastrologyapi.com/planets` with `Content-Type: application/json`, `x-api-key: process.env.ASTROLOGY_API_KEY`, coordinates, timezone, and `{ observation_point: "topocentric", ayanamsa: "lahiri" }`.
-   - Falls back to `https://json.freeastrologyapi.com/western/planets` if the primary endpoint fails due to upstream availability, while failing fast with descriptive errors (`400`, `502`, `503`, `504`) on bad birth inputs, invalid API keys, rate limits, or timeouts.
-
----
-
-## Local Setup Instructions
+## Local Setup & Environment Variables
 
 ### Prerequisites
-- Node.js `v18+` (tested with `v26.15.0`) and `npm`
-- A MongoDB Atlas connection string (`MONGO_URI`)
+- Node.js `v18+` and `npm`
+- A MongoDB Atlas cluster URI
 - A FreeAstrologyAPI key from [freeastrologyapi.com](https://freeastrologyapi.com/)
 
-### 1. Configure Environment Variables
+### 1. Configure Environment Templates
 
-**Backend (`backend/.env`)**:
+Copy the provided `.env.example` templates and supply your own credentials locally (`.env` files are excluded via `.gitignore`):
+
+**Backend (`backend/.env` from `backend/.env.example`)**:
 ```bash
 cp backend/.env.example backend/.env
 ```
-Update `backend/.env` with your values:
 ```env
 PORT=5000
-JWT_SECRET=your_jwt_secret_here
+JWT_SECRET=change_this_to_a_strong_secret
 ASTROLOGY_API_KEY=your_freeastrologyapi_key_here
 MONGO_URI=mongodb+srv://<db_user>:<db_password>@<cluster-url>/astrology_app?retryWrites=true&w=majority
 FRONTEND_URL=http://localhost:5173
 ```
 
-**Frontend (`frontend/.env`)**:
+**Frontend (`frontend/.env` from `frontend/.env.example`)**:
 ```bash
 cp frontend/.env.example frontend/.env
 ```
-Contents:
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-### 2. Install Dependencies & Run Locally
+### 2. Install Dependencies & Start Servers
 
 Start the backend server (Terminal 1):
 ```bash
@@ -123,7 +124,7 @@ cd backend
 npm install
 npm start
 ```
-The API listens on `http://localhost:5000` (health check at `GET /api/health`).
+The backend listens on `http://localhost:5000` (health check at `GET /api/health`).
 
 Start the frontend development server (Terminal 2):
 ```bash
@@ -133,26 +134,18 @@ npm run dev
 ```
 Open `http://localhost:5173` in your browser.
 
-> **Note**: `frontend/package.json` includes an `overrides` entry pinning `rollup` to `@rollup/wasm-node` so Vite builds cleanly even on Windows environments with strict Application Control policies.
-
 ---
 
-## Deployment Notes
+## Deployment Configuration
 
-### Backend (Render / Railway / Fly.io)
+### Backend (Render)
 - **Root Directory**: `backend`
 - **Build Command**: `npm install`
 - **Start Command**: `npm start`
-- **Required Environment Variables**:
-  - `PORT` (automatically injected by Render/Railway, defaults to `5000`)
-  - `MONGO_URI` — MongoDB Atlas connection URI pointing to `astrology_app`
-  - `JWT_SECRET` — Strong random signing secret for production JWTs
-  - `ASTROLOGY_API_KEY` — Your FreeAstrologyAPI key
-  - `FRONTEND_URL` — Deployed frontend URL (e.g., `https://your-app.vercel.app`) for CORS allowlisting (defaults to `*` if unset; supports comma-separated origins)
+- **Environment Variables**: `MONGO_URI`, `JWT_SECRET`, `ASTROLOGY_API_KEY`, `FRONTEND_URL` (`https://mini-astrology-report-generator.vercel.app`), `PORT` (platform-assigned)
 
-### Frontend (Vercel / Netlify)
+### Frontend (Vercel)
 - **Root Directory**: `frontend`
 - **Build Command**: `npm run build`
 - **Output Directory**: `dist`
-- **Required Environment Variables**:
-  - `VITE_API_URL` — Deployed backend API base URL including `/api` (e.g., `https://your-backend.onrender.com/api`)
+- **Environment Variable**: `VITE_API_URL=https://mini-astrology-report-generator.onrender.com/api`
